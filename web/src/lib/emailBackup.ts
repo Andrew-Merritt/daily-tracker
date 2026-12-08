@@ -1,6 +1,7 @@
 import { Resend } from "resend";
 import { supabaseAdmin } from "./supabaseAdmin";
 import { zipSync, strToU8 } from "fflate";
+import { fromEmail } from "./email";
 
 export type BackupModule = "tracker" | "food" | "workouts" | "labs" | "books";
 export const ALL_MODULES: BackupModule[] = ["tracker", "food", "workouts", "labs", "books"];
@@ -215,7 +216,7 @@ export async function sendBackupEmail(ownerId: string, userEmail: string, module
 
   const resend = new Resend(process.env.RESEND_API_KEY!);
   await resend.emails.send({
-    from: process.env.RESEND_FROM_EMAIL!,
+    from: fromEmail(),
     to: userEmail,
     subject: `Daily Tracker Backup — ${date}`,
     html: `

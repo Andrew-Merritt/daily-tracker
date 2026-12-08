@@ -1,6 +1,14 @@
 // web/src/lib/email.ts
 import { Resend } from "resend";
 
+// Sender used when RESEND_FROM_EMAIL is unset. Must be on a domain verified in
+// Resend (eggroll.casa); resend.dev only delivers to the Resend account owner.
+export const DEFAULT_FROM_EMAIL = "Daily Tracker <tracker@eggroll.casa>";
+
+export function fromEmail(): string {
+  return process.env.RESEND_FROM_EMAIL || DEFAULT_FROM_EMAIL;
+}
+
 // Lazy initialization to avoid build-time errors
 let resendInstance: Resend | null = null;
 
@@ -43,7 +51,7 @@ export async function sendAccessRequestEmail({
     name ? `Name: ${name}` : null,
     message ? `Message: ${message}` : null,
     ``,
-    `To grant access, create an invite code and send it to this person.`,
+    `To grant access, add this email to ALLOWED_EMAILS in Vercel and redeploy.`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -55,7 +63,7 @@ export async function sendAccessRequestEmail({
       ${name ? `<p><strong>Name:</strong> ${name}</p>` : ""}
       ${message ? `<p><strong>Message:</strong> ${message}</p>` : ""}
       <p style="color: #666; font-size: 14px; margin-top: 24px;">
-        To grant access, create an invite code and send it to this person.
+        To grant access, add this email to ALLOWED_EMAILS in Vercel and redeploy.
       </p>
     </div>
   `;
@@ -63,9 +71,7 @@ export async function sendAccessRequestEmail({
   try {
     const resend = getResend();
     const { error } = await resend.emails.send({
-      from:
-        process.env.RESEND_FROM_EMAIL ||
-        "Daily Tracker <notifications@resend.dev>",
+      from: fromEmail(),
       to: adminEmail,
       subject,
       text: bodyText,
@@ -132,7 +138,7 @@ export async function sendStreakAlertEmail({
   try {
     const resend = getResend();
     const { error } = await resend.emails.send({
-      from: process.env.RESEND_FROM_EMAIL || "Daily Tracker <notifications@resend.dev>",
+      from: fromEmail(),
       to,
       subject,
       text: bodyText,
