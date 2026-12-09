@@ -14,6 +14,8 @@ export async function OPTIONS() {
 }
 
 function oauthError(error: string, description: string, status = 400) {
+  // Logged so a failed connector setup shows its reason in Vercel's runtime logs.
+  console.warn(`[oauth/token] ${status} ${error}: ${description}`);
   return NextResponse.json(
     { error, error_description: description },
     { status, headers: { ...OAUTH_CORS_HEADERS, "Cache-Control": "no-store" } }
@@ -29,6 +31,7 @@ function oauthError(error: string, description: string, status = 400) {
 export async function POST(req: Request) {
   const params = await readParams(req);
   if (!params) return oauthError("invalid_request", "Could not parse request body");
+  applyBasicClientAuth(req, params);
 
   const grantType = params.get("grant_type");
 
@@ -56,6 +59,32 @@ async function readParams(req: Request): Promise<URLSearchParams | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * RFC 6749 §2.3.1 lets a client send its credentials as HTTP Basic auth
+ * (client_secret_basic) instead of in the body. Copy them into the params so
+ * the rest of the endpoint has one place to read them from. Body values win if
+ * both are present.
+ */
+function applyBasicClientAuth(req: Request, params: URLSearchParams): void {
+  const header = req.headers.get("authorization");
+  const match = header?.match(/^Basic\s+(.+)$/i);
+  if (!match) return;
+  let decoded: string;
+  try {
+    decoded = atob(match[1]);
+  } catch {
+    console.warn("[oauth/token] ignoring malformed Basic authorization header");
+    return;
+  }
+  const sep = decoded.indexOf(":");
+  if (sep === -1) return;
+  const id = decodeURIComponent(decoded.slice(0, sep));
+  const secret = decodeURIComponent(decoded.slice(sep + 1));
+  if (!params.get("client_id") && id) params.set("client_id", id);
+  if (!params.get("client_secret") && secret) params.set("client_secret", secret);
+  console.log(`[oauth/token] client credentials read from Basic header for ${id}`);
 }
 
 /** Confirms the client is who it says it is, for clients that hold a secret. */
