@@ -59,6 +59,7 @@ type ConfigRow = {
   group_order?: number | null;
   preset_values_csv?: string | null;
   stt_enabled?: boolean;
+  show_previous?: boolean;
   is_calculated: boolean;
   calc_expr: string | null;
   analytics_config?: {
@@ -511,6 +512,7 @@ export default function Home() {
             group_order: typeof r.group_order === "number" ? r.group_order : null,
             preset_values_csv: r.preset_values_csv ?? null,
             stt_enabled: !!r.stt_enabled,
+            show_previous: !!r.show_previous,
             is_calculated: !!r.is_calculated,
             calc_expr: r.calc_expr ?? null,
             analytics_config: r.analytics_config ?? null,
@@ -637,6 +639,10 @@ export default function Home() {
   };
 
   const [prevByN, setPrevByN] = useState<Record<number, Record<string, number | null>>>({});
+
+  // Most recent earlier value per metric (formatted for the input), shown as
+  // ghost text for metrics with show_previous on.
+  const [previousVals, setPreviousVals] = useState<Record<string, { text: string; date: string }>>({});
 
   const metricsById = React.useMemo<Record<string, ConfigRow>>(() => {
     const m: Record<string, ConfigRow> = {};
@@ -987,6 +993,50 @@ export default function Home() {
     return ctx;
   }
 
+
+  useEffect(() => {
+    if (!authChecked) return;
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    const ghostMetrics = metrics.filter(
+      (m) => m.show_previous && !m.is_calculated && m.type !== "checkbox"
+    );
+    if (ghostMetrics.length === 0) {
+      setPreviousVals({});
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const headers = await getAuthHeaders();
+        const ids = ghostMetrics.map((m) => m.metric_id).join(",");
+        const res = await fetch(
+          `/api/log?before=${encodeURIComponent(date)}&metric_ids=${encodeURIComponent(ids)}`,
+          { headers }
+        );
+        if (!res.ok) throw new Error(String(res.status));
+        const rows = (await res.json()) as { date: string; metric_id: string; value: number | null; value_text: string | null }[];
+        const out: Record<string, { text: string; date: string }> = {};
+        for (const r of rows) {
+          const def = metricsById[r.metric_id];
+          if (!def) continue;
+          let text = "";
+          if (def.type === "text") text = r.value_text ?? "";
+          else if (r.value == null) text = "";
+          else if (def.type === "hhmm") text = formatHHMM(r.value);
+          else if (def.type === "time") text = formatDurationHHMM(r.value);
+          else text = String(r.value);
+          if (text) out[r.metric_id] = { text, date: r.date };
+        }
+        if (!cancelled) setPreviousVals(out);
+      } catch {
+        if (!cancelled) setPreviousVals({});
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authChecked, date, metrics]);
 
   useEffect(() => {
     if (!authChecked) return;
@@ -2021,6 +2071,8 @@ export default function Home() {
                       // current raw value + error for this metric
                       const raw = vals[m.metric_id] ?? "";
                       const err = fieldErrors[m.metric_id] ?? null;
+                      const prev = previousVals[m.metric_id];
+                      const prevTitle = prev ? `Last logged ${prev.date}: ${prev.text}` : undefined;
 
                       let calcDisplay: string | null = null;
                       if (isCalculated) {
@@ -2267,6 +2319,8 @@ export default function Home() {
                                   <SpeechTextarea
                                     value={raw ?? ""}
                                     rows={4}
+                                    placeholder={prev?.text}
+                                    title={prevTitle}
                                     onFocus={() => markAsTouched(m.metric_id)}
                                     onChange={(e) => {
                                       markAsTouched(m.metric_id);
@@ -2282,6 +2336,8 @@ export default function Home() {
                                 <Textarea
                                   value={raw}
                                   rows={4}
+                                  placeholder={prev?.text}
+                                  title={prevTitle}
                                   onFocus={() => markAsTouched(m.metric_id)}
                                   onChange={(e) => {
                                     markAsTouched(m.metric_id);
@@ -2328,6 +2384,9 @@ export default function Home() {
                                   default
                                 </Badge>
                               )}
+                              {prev && !raw && (
+                                <p className="text-xs text-muted-foreground mb-1 px-1" title={prevTitle}>Last: {prev.text}</p>
+                              )}
                               <TimeOfDayPicker
                                 value={raw ? parseHHMM(raw) : null}
                                 onChange={(mins) => {
@@ -2368,6 +2427,9 @@ export default function Home() {
                                   default
                                 </Badge>
                               )}
+                              {prev && !raw && (
+                                <p className="text-xs text-muted-foreground mb-1 px-1" title={prevTitle}>Last: {prev.text}</p>
+                              )}
                               <DurationPicker
                                 value={raw ? parseTimeInput(raw) : null}
                                 onChange={(mins) => {
@@ -2407,6 +2469,9 @@ export default function Home() {
                                 <Badge variant="outline" className="text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-600 bg-amber-50 dark:bg-amber-900/30 mb-1">
                                   default
                                 </Badge>
+                              )}
+                              {prev && !raw && (
+                                <p className="text-xs text-muted-foreground mb-1 px-1" title={prevTitle}>Last: {prev.text}</p>
                               )}
                               <NumberWheelPicker
                                 value={raw ? Number(raw) : null}
@@ -2452,7 +2517,8 @@ export default function Home() {
                               )}
                               <Input
                                 inputMode={m.type === "number" ? "decimal" : m.type === "score" || m.type === "count" ? "numeric" : undefined}
-                                placeholder={m.type === "hhmm" ? "e.g. 22:30" : m.type === "time" ? "e.g. 90 or 1:30" : m.type === "score" ? "1–10" : m.type === "count" ? "0, 1, 2…" : undefined}
+                                title={prevTitle}
+                                placeholder={prev ? prev.text : m.type === "hhmm" ? "e.g. 22:30" : m.type === "time" ? "e.g. 90 or 1:30" : m.type === "score" ? "1–10" : m.type === "count" ? "0, 1, 2…" : undefined}
                                 value={raw}
                                 onFocus={() => markAsTouched(m.metric_id)}
                                 onChange={(e) => {

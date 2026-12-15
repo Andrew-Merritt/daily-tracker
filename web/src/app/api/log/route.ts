@@ -44,6 +44,35 @@ export async function GET(req: Request) {
     return NextResponse.json(years);
   }
 
+  // Most recent value before a date, per metric: /api/log?before=YYYY-MM-DD&metric_ids=a,b
+  // Used for ghost (placeholder) text on the Today page. One indexed lookup per metric.
+  const before = searchParams.get("before");
+  const metricIdsCsv = searchParams.get("metric_ids");
+  if (before && metricIdsCsv) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(before)) {
+      return NextResponse.json({ error: "before must be YYYY-MM-DD" }, { status: 400 });
+    }
+    const ids = Array.from(new Set(metricIdsCsv.split(",").map((s) => s.trim()).filter(Boolean))).slice(0, 50);
+    const results = await Promise.all(
+      ids.map((id) =>
+        supabase
+          .from("log")
+          .select("date,metric_id,value,value_text")
+          .eq("owner_id", user.id)
+          .eq("metric_id", id)
+          .lt("date", before)
+          .or("value.not.is.null,value_text.not.is.null")
+          .order("date", { ascending: false })
+          .limit(1)
+      )
+    );
+    const failed = results.find((r) => r.error);
+    if (failed?.error) {
+      return NextResponse.json({ error: failed.error.message }, { status: 500 });
+    }
+    return NextResponse.json(results.flatMap((r) => r.data ?? []));
+  }
+
   // Single date query - no pagination needed
   if (date) {
     const { data, error } = await supabase

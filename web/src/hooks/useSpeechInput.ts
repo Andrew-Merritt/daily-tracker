@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { getSTTProvider, type STTProvider } from "@/lib/stt";
+import { useWakeLock } from "@/hooks/useWakeLock";
 
 interface UseSpeechInputOptions {
   /** Current value of the textarea, used to restore on cancel */
@@ -29,6 +30,9 @@ export function useSpeechInput({
   const [isListening, setIsListening] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [interim, setInterim] = useState("");
+
+  // Keep the screen on while dictating, so the phone doesn't sleep mid-sentence.
+  useWakeLock(isListening || isTranscribing);
 
   // Snapshot of value at the moment recording started — used for cancel
   const baseValueRef = useRef<string>("");

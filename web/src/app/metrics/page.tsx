@@ -140,6 +140,7 @@ type Metric = {
   preset_values_csv: string | null;
   stt_enabled: boolean;
   quick_add: boolean;
+  show_previous: boolean;
   analytics_config: AnalyticsConfig | null;
   notification_config: NotificationConfig | null;
   goals_config: GoalsConfig | null;
@@ -391,6 +392,19 @@ const SortableMetricRow = React.memo(function SortableMetricRow({
             onChange={(e) => onFieldChange(metric.metric_id, "quick_add", e.target.checked)}
             className="h-4 w-4"
             title="Show on the Quick Add page (/quick)"
+          />
+        )}
+      </td>
+
+      {/* Last - previous value as ghost text (not checkbox or calculated) */}
+      <td className="py-2 px-2 w-[40px] text-center">
+        {!metric.is_calculated && metric.type !== "checkbox" && (
+          <input
+            type="checkbox"
+            checked={metric.show_previous}
+            onChange={(e) => onFieldChange(metric.metric_id, "show_previous", e.target.checked)}
+            className="h-4 w-4"
+            title="Show the previous value as ghost text on the Today page"
           />
         )}
       </td>
@@ -1056,6 +1070,7 @@ export default function MetricsPage() {
         preset_values_csv: (r.preset_values_csv ?? null) as string | null,
         stt_enabled: !!r.stt_enabled,
         quick_add: !!r.quick_add,
+        show_previous: !!r.show_previous,
         analytics_config: (r.analytics_config ?? null) as AnalyticsConfig | null,
         notification_config: (r.notification_config ?? null) as NotificationConfig | null,
         goals_config: (r.goals_config ?? null) as GoalsConfig | null,
@@ -1806,6 +1821,7 @@ export default function MetricsPage() {
                       <th className="text-center py-2 px-2 w-[40px]"><Hint text="Required — you'll be reminded if this metric is missing when you save the day">Req</Hint></th>
                       <th className="text-center py-2 px-2 w-[40px]"><Hint text="Active — inactive metrics are hidden from the Today page but all historical data is preserved">Act</Hint></th>
                       <th className="text-center py-2 px-2 w-[40px]"><Hint text="Quick Add — show this metric on the Quick Add page (/quick) for one-tap logging from your phone">Quick</Hint></th>
+                      <th className="text-center py-2 px-2 w-[40px]"><Hint text="Last value — show the most recent earlier value as ghost text in this metric's box on the Today page">Last</Hint></th>
                       {showAdvanced && (
                         <>
                           <th className="text-center py-2 px-2 w-[50px]"><Hint text="Moving Average — shows a rolling average line on this metric's chart">MA</Hint></th>
@@ -1989,6 +2005,8 @@ export default function MetricsPage() {
                           />
                         </td>
                         {/* Quick Add - set after creating */}
+                        <td className="py-2 px-2 w-[40px]"></td>
+                        {/* Last value - set after creating */}
                         <td className="py-2 px-2 w-[40px]"></td>
                         {/* More advanced fields */}
                         {showAdvanced && (

@@ -190,6 +190,9 @@ const UpdateSchema = z.object({
   // phone quick-add shortcut (only relevant for type = 'hhmm' | 'checkbox')
   quick_add: z.boolean().optional(),
 
+  // show the previous value as ghost text in the Today page input
+  show_previous: z.boolean().optional(),
+
   // analytics configuration
   analytics_config: AnalyticsConfigSchema,
 
@@ -377,6 +380,7 @@ export async function PATCH(req: Request) {
   if (body.preset_values_csv !== undefined) updates.preset_values_csv = body.preset_values_csv ?? null;
   if (body.stt_enabled !== undefined) updates.stt_enabled = body.stt_enabled;
   if (body.quick_add !== undefined) updates.quick_add = body.quick_add;
+  if (body.show_previous !== undefined) updates.show_previous = body.show_previous;
 
   if (body.analytics_config !== undefined) updates.analytics_config = body.analytics_config ?? {};
   if (body.notification_config !== undefined) updates.notification_config = body.notification_config ?? {};
