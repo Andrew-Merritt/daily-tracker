@@ -24,6 +24,13 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       {
+        name: "Quick Add",
+        short_name: "Quick Add",
+        description: "One-tap logging for your Quick metrics",
+        url: "/quick",
+        icons: [{ src: "/icons/shortcut-dt.svg", sizes: "96x96", type: "image/svg+xml" }],
+      },
+      {
         name: "Daily Tracker",
         short_name: "DT",
         description: "Daily metrics and tracking",

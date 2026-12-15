@@ -382,15 +382,15 @@ const SortableMetricRow = React.memo(function SortableMetricRow({
         />
       </td>
 
-      {/* Quick Add - only for hhmm and checkbox metrics */}
+      {/* Quick Add - any metric you can write (not calculated) */}
       <td className="py-2 px-2 w-[40px] text-center">
-        {(metric.type === "hhmm" || metric.type === "checkbox") && !metric.is_calculated && (
+        {!metric.is_calculated && (
           <input
             type="checkbox"
             checked={metric.quick_add}
             onChange={(e) => onFieldChange(metric.metric_id, "quick_add", e.target.checked)}
             className="h-4 w-4"
-            title="Show in the phone Quick Add menu"
+            title="Show on the Quick Add page (/quick)"
           />
         )}
       </td>
@@ -1805,7 +1805,7 @@ export default function MetricsPage() {
                       <th className="text-center py-2 px-2 w-[40px]"><Hint text="Private — hidden from CSV exports and any shared views">Priv</Hint></th>
                       <th className="text-center py-2 px-2 w-[40px]"><Hint text="Required — you'll be reminded if this metric is missing when you save the day">Req</Hint></th>
                       <th className="text-center py-2 px-2 w-[40px]"><Hint text="Active — inactive metrics are hidden from the Today page but all historical data is preserved">Act</Hint></th>
-                      <th className="text-center py-2 px-2 w-[40px]"><Hint text="Quick Add — list this metric in the phone Quick Add menu for one-tap logging (time-of-day and checkbox metrics only)">Quick</Hint></th>
+                      <th className="text-center py-2 px-2 w-[40px]"><Hint text="Quick Add — show this metric on the Quick Add page (/quick) for one-tap logging from your phone">Quick</Hint></th>
                       {showAdvanced && (
                         <>
                           <th className="text-center py-2 px-2 w-[50px]"><Hint text="Moving Average — shows a rolling average line on this metric's chart">MA</Hint></th>
